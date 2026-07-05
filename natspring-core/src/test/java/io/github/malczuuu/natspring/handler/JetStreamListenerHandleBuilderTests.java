@@ -22,17 +22,26 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.malczuuu.natspring.annotation.AckMode;
 import io.github.malczuuu.natspring.annotation.ConsumerType;
 import io.github.malczuuu.natspring.annotation.DeliverPolicyType;
+import io.github.malczuuu.natspring.annotation.ListenerMode;
+import io.nats.client.Message;
 import java.lang.reflect.Method;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class JetStreamListenerHandleBuilderTests {
 
   private static final Object BEAN = new Object();
   private static final Method METHOD;
+  private static final Method BATCH_METHOD;
+
+  @SuppressWarnings("unused")
+  static void batchHandle(List<Message> messages) {}
 
   static {
     try {
       METHOD = Object.class.getDeclaredMethod("toString");
+      BATCH_METHOD =
+          JetStreamListenerHandleBuilderTests.class.getDeclaredMethod("batchHandle", List.class);
     } catch (NoSuchMethodException e) {
       throw new RuntimeException(e);
     }
@@ -162,5 +171,46 @@ class JetStreamListenerHandleBuilderTests {
                     .build())
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("deadLetterSubject is not supported with MANUAL ack mode");
+  }
+
+  private JetStreamListenerEndpoint.Builder batchBuilder() {
+    return fullBuilder()
+        .withMethod(BATCH_METHOD)
+        .withConsumerType(ConsumerType.PULL)
+        .withMode(ListenerMode.BATCH);
+  }
+
+  @Test
+  void givenBatchModeWithValidMethod_whenBuild_thenModeIsBatch() {
+    JetStreamListenerEndpoint endpoint = batchBuilder().build();
+
+    assertThat(endpoint.getMode()).isEqualTo(ListenerMode.BATCH);
+  }
+
+  @Test
+  void givenBatchModeWithPushConsumer_whenBuild_thenThrowsIllegalArgumentException() {
+    assertThatThrownBy(() -> batchBuilder().withConsumerType(ConsumerType.PUSH).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("BATCH mode is only supported for PULL consumers");
+  }
+
+  @Test
+  void givenBatchModeWithDeadLetter_whenBuild_thenThrowsIllegalArgumentException() {
+    assertThatThrownBy(
+            () ->
+                batchBuilder()
+                    .withDeadLetterSubject("dlq.subject")
+                    .withDeadLetterDeliveries(3)
+                    .build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("deadLetterSubject is not supported in BATCH mode");
+  }
+
+  @Test
+  void givenBatchModeWithInvalidMethod_whenBuild_thenThrowsIllegalArgumentException() {
+    assertThatThrownBy(() -> batchBuilder().withMethod(METHOD).build())
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining(
+            "BATCH mode listener must declare exactly one Message[] or List<Message> parameter");
   }
 }

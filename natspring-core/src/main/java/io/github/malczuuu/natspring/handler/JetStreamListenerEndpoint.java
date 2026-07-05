@@ -16,11 +16,13 @@
 
 package io.github.malczuuu.natspring.handler;
 
+import static io.github.malczuuu.natspring.handler.ListenerMethodValidation.validateJetStreamBatchListenerMethod;
 import static io.github.malczuuu.natspring.handler.ListenerMethodValidation.validateJetStreamListenerMethod;
 
 import io.github.malczuuu.natspring.annotation.AckMode;
 import io.github.malczuuu.natspring.annotation.ConsumerType;
 import io.github.malczuuu.natspring.annotation.DeliverPolicyType;
+import io.github.malczuuu.natspring.annotation.ListenerMode;
 import io.github.malczuuu.natspring.annotation.ResolutionFailureAction;
 import java.lang.reflect.Method;
 import org.jspecify.annotations.Nullable;
@@ -44,6 +46,7 @@ public final class JetStreamListenerEndpoint {
   private final String durable;
   private final String queue;
   private final ConsumerType consumerType;
+  private final ListenerMode mode;
   private final AckMode ackMode;
   private final DeliverPolicyType deliverPolicy;
   private final String deadLetterSubject;
@@ -58,6 +61,7 @@ public final class JetStreamListenerEndpoint {
       String durable,
       String queue,
       ConsumerType consumerType,
+      ListenerMode mode,
       AckMode ackMode,
       DeliverPolicyType deliverPolicy,
       String deadLetterSubject,
@@ -70,6 +74,7 @@ public final class JetStreamListenerEndpoint {
     this.durable = durable;
     this.queue = queue;
     this.consumerType = consumerType;
+    this.mode = mode;
     this.ackMode = ackMode;
     this.deliverPolicy = deliverPolicy;
     this.deadLetterSubject = deadLetterSubject;
@@ -141,6 +146,16 @@ public final class JetStreamListenerEndpoint {
   }
 
   /**
+   * Returns the delivery granularity (single message or whole batch).
+   *
+   * @return the listener mode
+   * @since 0.5.0
+   */
+  public ListenerMode getMode() {
+    return mode;
+  }
+
+  /**
    * Returns the acknowledgement mode for received messages.
    *
    * @return the ack mode
@@ -203,6 +218,7 @@ public final class JetStreamListenerEndpoint {
         + (", durable=" + durable)
         + (", queue=" + queue)
         + (", consumerType=" + consumerType)
+        + (", mode=" + mode)
         + (", ackMode=" + ackMode)
         + (", deliverPolicy=" + deliverPolicy)
         + (", deadLetterSubject=" + deadLetterSubject)
@@ -229,6 +245,7 @@ public final class JetStreamListenerEndpoint {
     private @Nullable String durable;
     private @Nullable String queue;
     private @Nullable ConsumerType consumerType;
+    private ListenerMode mode = ListenerMode.SINGLE;
     private @Nullable AckMode ackMode;
     private @Nullable DeliverPolicyType deliverPolicy;
     private String deadLetterSubject = "";
@@ -311,6 +328,18 @@ public final class JetStreamListenerEndpoint {
      */
     public Builder withConsumerType(@Nullable ConsumerType consumerType) {
       this.consumerType = consumerType;
+      return this;
+    }
+
+    /**
+     * Sets the delivery granularity.
+     *
+     * @param mode single-message or whole-batch delivery
+     * @return this builder
+     * @since 0.5.0
+     */
+    public Builder withMode(ListenerMode mode) {
+      this.mode = mode;
       return this;
     }
 
@@ -421,7 +450,17 @@ public final class JetStreamListenerEndpoint {
         throw new IllegalArgumentException(
             "deadLetterSubject is not supported with MANUAL ack mode");
       }
-      validateJetStreamListenerMethod(method);
+      if (mode == ListenerMode.BATCH) {
+        if (consumerType != ConsumerType.PULL) {
+          throw new IllegalArgumentException("BATCH mode is only supported for PULL consumers");
+        }
+        if (!deadLetterSubject.isEmpty()) {
+          throw new IllegalArgumentException("deadLetterSubject is not supported in BATCH mode");
+        }
+        validateJetStreamBatchListenerMethod(method);
+      } else {
+        validateJetStreamListenerMethod(method);
+      }
       return new JetStreamListenerEndpoint(
           bean,
           method,
@@ -430,6 +469,7 @@ public final class JetStreamListenerEndpoint {
           durable,
           queue,
           consumerType,
+          mode,
           ackMode,
           deliverPolicy,
           deadLetterSubject,

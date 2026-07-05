@@ -19,6 +19,7 @@ package io.github.malczuuu.natspring.itest.entrypoint;
 import io.github.malczuuu.natspring.annotation.AckMode;
 import io.github.malczuuu.natspring.annotation.ConsumerType;
 import io.github.malczuuu.natspring.annotation.JetStreamListener;
+import io.github.malczuuu.natspring.annotation.ListenerMode;
 import io.nats.client.Message;
 import io.nats.client.impl.Headers;
 import io.nats.client.impl.NatsJetStreamMetaData;
@@ -41,6 +42,7 @@ public class JetStreamListenerComponent {
   public final BlockingQueue<Headers> headersValuesByType = new LinkedBlockingQueue<>();
   public final BlockingQueue<NatsJetStreamMetaData> metaDataValues = new LinkedBlockingQueue<>();
   public final BlockingQueue<Message> deadLetterMessages = new LinkedBlockingQueue<>();
+  public final BlockingQueue<List<Message>> batches = new LinkedBlockingQueue<>();
 
   @JetStreamListener(
       subject = "js.string",
@@ -142,6 +144,15 @@ public class JetStreamListenerComponent {
     deadLetterMessages.add(message);
   }
 
+  @JetStreamListener(
+      subject = "js.batch",
+      stream = "TEST",
+      durable = "batch-consumer",
+      mode = ListenerMode.BATCH)
+  public void handleBatch(List<Message> batch) {
+    batches.add(batch);
+  }
+
   public void clearAll() {
     strings.clear();
     bytes.clear();
@@ -154,5 +165,6 @@ public class JetStreamListenerComponent {
     headersValuesByType.clear();
     metaDataValues.clear();
     deadLetterMessages.clear();
+    batches.clear();
   }
 }

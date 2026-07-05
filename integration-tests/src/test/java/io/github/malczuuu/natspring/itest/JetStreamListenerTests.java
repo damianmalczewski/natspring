@@ -27,6 +27,7 @@ import io.nats.client.impl.Headers;
 import io.nats.client.impl.NatsJetStreamMetaData;
 import io.nats.client.impl.NatsMessage;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -188,6 +189,27 @@ class JetStreamListenerTests extends AbstractSpringBootTests {
     NatsJetStreamMetaData received = handler.metaDataValues.poll(10, TimeUnit.SECONDS);
     assertThat(received).isNotNull();
     assertThat(received.getStream()).isEqualTo("TEST");
+  }
+
+  @Test
+  void givenBatchModeListener_whenMessagesPublished_thenHandlerReceivesThemAsBatches()
+      throws Exception {
+    int count = 5;
+    for (int i = 0; i < count; i++) {
+      natsClient.publish("js.batch", "batch-" + i);
+    }
+
+    List<String> received = new ArrayList<>();
+    while (received.size() < count) {
+      List<Message> batch = handler.batches.poll(10, TimeUnit.SECONDS);
+      assertThat(batch).isNotNull();
+      for (Message message : batch) {
+        received.add(new String(message.getData(), StandardCharsets.UTF_8));
+      }
+    }
+
+    assertThat(received)
+        .containsExactlyInAnyOrder("batch-0", "batch-1", "batch-2", "batch-3", "batch-4");
   }
 
   @Test

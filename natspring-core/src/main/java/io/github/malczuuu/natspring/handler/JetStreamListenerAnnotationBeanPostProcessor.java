@@ -100,6 +100,7 @@ public class JetStreamListenerAnnotationBeanPostProcessor
               .withDurable(durable)
               .withQueue(queue)
               .withConsumerType(annotation.consumerType())
+              .withMode(annotation.mode())
               .withAckMode(annotation.ackMode())
               .withDeliverPolicy(annotation.deliverPolicy())
               .withDeadLetterSubject(deadLetterSubject)

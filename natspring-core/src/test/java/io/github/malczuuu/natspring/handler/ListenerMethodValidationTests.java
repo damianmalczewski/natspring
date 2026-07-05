@@ -16,6 +16,7 @@
 
 package io.github.malczuuu.natspring.handler;
 
+import static io.github.malczuuu.natspring.handler.ListenerMethodValidation.validateJetStreamBatchListenerMethod;
 import static io.github.malczuuu.natspring.handler.ListenerMethodValidation.validateJetStreamListenerMethod;
 import static io.github.malczuuu.natspring.handler.ListenerMethodValidation.validateNatsListenerMethod;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.malczuuu.natspring.annotation.NatsHeader;
 import io.github.malczuuu.natspring.annotation.NatsHeaders;
 import io.github.malczuuu.natspring.annotation.NatsSubject;
+import io.nats.client.Message;
 import io.nats.client.impl.Headers;
 import io.nats.client.impl.NatsJetStreamMetaData;
 import java.lang.reflect.Method;
@@ -67,6 +69,24 @@ class ListenerMethodValidationTests {
 
   @SuppressWarnings("unused")
   static void invalidNatsHeadersWrongType(@NatsHeaders String headers) {}
+
+  @SuppressWarnings("unused")
+  static void validBatchMessageArray(Message[] messages) {}
+
+  @SuppressWarnings("unused")
+  static void validBatchMessageList(List<Message> messages) {}
+
+  @SuppressWarnings("unused")
+  static void invalidBatchNoParams() {}
+
+  @SuppressWarnings("unused")
+  static void invalidBatchWrongType(String payload) {}
+
+  @SuppressWarnings("unused")
+  static void invalidBatchTooManyParams(List<Message> messages, String extra) {}
+
+  @SuppressWarnings({"unused", "rawtypes"})
+  static void invalidBatchRawList(List messages) {}
 
   @SuppressWarnings("unused")
   static void validJetStreamMetaData(NatsJetStreamMetaData metaData) {}
@@ -192,5 +212,59 @@ class ListenerMethodValidationTests {
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining(
             "@NatsHeaders parameter must be assignable from io.nats.client.impl.Headers");
+  }
+
+  @Test
+  void givenBatchMessageArrayParam_whenValidateBatch_thenNoException() {
+    assertThatCode(
+            () ->
+                validateJetStreamBatchListenerMethod(
+                    method("validBatchMessageArray", Message[].class)))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  void givenBatchMessageListParam_whenValidateBatch_thenNoException() {
+    assertThatCode(
+            () -> validateJetStreamBatchListenerMethod(method("validBatchMessageList", List.class)))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  void givenBatchNoParams_whenValidateBatch_thenThrowsIllegalArgumentException() {
+    assertThatThrownBy(() -> validateJetStreamBatchListenerMethod(method("invalidBatchNoParams")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining(
+            "BATCH mode listener must declare exactly one Message[] or List<Message> parameter");
+  }
+
+  @Test
+  void givenBatchWrongType_whenValidateBatch_thenThrowsIllegalArgumentException() {
+    assertThatThrownBy(
+            () ->
+                validateJetStreamBatchListenerMethod(method("invalidBatchWrongType", String.class)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining(
+            "BATCH mode listener must declare exactly one Message[] or List<Message> parameter");
+  }
+
+  @Test
+  void givenBatchTooManyParams_whenValidateBatch_thenThrowsIllegalArgumentException() {
+    assertThatThrownBy(
+            () ->
+                validateJetStreamBatchListenerMethod(
+                    method("invalidBatchTooManyParams", List.class, String.class)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining(
+            "BATCH mode listener must declare exactly one Message[] or List<Message> parameter");
+  }
+
+  @Test
+  void givenBatchRawList_whenValidateBatch_thenThrowsIllegalArgumentException() {
+    assertThatThrownBy(
+            () -> validateJetStreamBatchListenerMethod(method("invalidBatchRawList", List.class)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining(
+            "BATCH mode listener must declare exactly one Message[] or List<Message> parameter");
   }
 }

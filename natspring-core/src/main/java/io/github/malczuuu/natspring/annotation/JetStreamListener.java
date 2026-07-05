@@ -72,6 +72,19 @@ public @interface JetStreamListener {
   ConsumerType consumerType() default ConsumerType.PULL;
 
   /**
+   * Delivery granularity for the handler. {@link ListenerMode#SINGLE} invokes the method once per
+   * message; {@link ListenerMode#BATCH} invokes it once per fetched batch with a single {@code
+   * Message[]} or {@code List<Message>} parameter.
+   *
+   * <p>{@link ListenerMode#BATCH} is only supported for {@link ConsumerType#PULL} consumers and is
+   * incompatible with dead-lettering.
+   *
+   * @return the listener mode
+   * @since 0.5.0
+   */
+  ListenerMode mode() default ListenerMode.SINGLE;
+
+  /**
    * How acknowledgment is handled after the method returns.
    *
    * @return the ack mode

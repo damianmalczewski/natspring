@@ -18,6 +18,7 @@ package io.github.malczuuu.natspring.handler;
 
 import io.github.malczuuu.natspring.annotation.ConsumerType;
 import io.github.malczuuu.natspring.annotation.DeliverPolicyType;
+import io.github.malczuuu.natspring.annotation.ListenerMode;
 import io.github.malczuuu.natspring.core.NatsMessageInterceptor;
 import io.github.malczuuu.natspring.instrument.JetStreamListenerObserver;
 import io.nats.client.Connection;
@@ -166,11 +167,20 @@ public class JetStreamMessageListenerContainer implements MessageListenerContain
         new JetStreamInvocation(connection, argumentResolver, observer, endpoint, interceptors));
   }
 
-  private JetStreamPullHandler createPullHandler(
+  private JetStreamHandler createPullHandler(
       Connection connection,
       JetStreamListenerEndpoint endpoint,
       JetStream stream,
       ConsumerConfiguration configuration) {
+    if (endpoint.getMode() == ListenerMode.BATCH) {
+      return new JetStreamPullBatchHandler(
+          stream,
+          endpoint,
+          configuration,
+          new JetStreamBatchInvocation(observer, endpoint),
+          pullFetchBatchSize,
+          pullFetchTimeout);
+    }
     return new JetStreamPullHandler(
         stream,
         endpoint,

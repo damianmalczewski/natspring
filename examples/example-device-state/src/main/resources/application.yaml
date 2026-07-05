@@ -1,0 +1,18 @@
+spring:
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/devicestate
+      database: devicestate
+      auto-index-creation: true
+
+nats:
+  server: nats://localhost:4222
+  auto-stream-creation: true
+
+app:
+  nats:
+    listeners:
+      device-events:
+        subject: devices.events
+        stream: DEVICE_EVENTS
+        durable: device-state-updater

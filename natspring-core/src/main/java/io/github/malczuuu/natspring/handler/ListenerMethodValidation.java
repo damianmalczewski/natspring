@@ -20,13 +20,16 @@ import io.github.malczuuu.natspring.annotation.NatsHeader;
 import io.github.malczuuu.natspring.annotation.NatsHeaders;
 import io.github.malczuuu.natspring.annotation.NatsReplyTo;
 import io.github.malczuuu.natspring.annotation.NatsSubject;
+import io.nats.client.Message;
 import io.nats.client.impl.Headers;
 import io.nats.client.impl.NatsJetStreamMetaData;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 final class ListenerMethodValidation {
 
@@ -36,6 +39,37 @@ final class ListenerMethodValidation {
 
   static void validateJetStreamListenerMethod(Method method) {
     validate(method, true);
+  }
+
+  static void validateJetStreamBatchListenerMethod(Method method) {
+    Parameter[] params = method.getParameters();
+    if (params.length != 1) {
+      throw new IllegalArgumentException(batchRequiresSingleMessageBatchParameter(method));
+    }
+    if (!isMessageBatch(params[0])) {
+      throw new IllegalArgumentException(batchRequiresSingleMessageBatchParameter(method));
+    }
+  }
+
+  private static boolean isMessageBatch(Parameter param) {
+    Class<?> type = param.getType();
+    if (type.isArray()) {
+      return type.getComponentType() == Message.class;
+    }
+    if (List.class.isAssignableFrom(type)) {
+      Type genericType = param.getParameterizedType();
+      return genericType instanceof ParameterizedType paramType
+          && resolveTypeArgument(paramType.getActualTypeArguments()[0]) == Message.class;
+    }
+    return false;
+  }
+
+  private static @Nullable Type resolveTypeArgument(Type typeArgument) {
+    if (typeArgument instanceof WildcardType wildcardType) {
+      Type[] upperBounds = wildcardType.getUpperBounds();
+      return upperBounds.length > 0 ? upperBounds[0] : null;
+    }
+    return typeArgument;
   }
 
   private static void validate(Method method, boolean jetStream) {
@@ -86,6 +120,11 @@ final class ListenerMethodValidation {
         throw new IllegalArgumentException(natsHeadersMustBeAssignableFromHeaders(method, index));
       }
     }
+  }
+
+  private static String batchRequiresSingleMessageBatchParameter(Method method) {
+    return method.toGenericString()
+        + ": BATCH mode listener must declare exactly one Message[] or List<Message> parameter";
   }
 
   private static String jetStreamMetaDataNotAllowed(Method method, int index) {
