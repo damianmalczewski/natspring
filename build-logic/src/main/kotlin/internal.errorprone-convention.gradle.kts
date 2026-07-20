@@ -3,6 +3,7 @@ import net.ltgt.gradle.errorprone.errorprone
 
 plugins {
     id("java")
+    id("io.github.malczuuu.nullmarked")
     id("net.ltgt.errorprone")
 }
 

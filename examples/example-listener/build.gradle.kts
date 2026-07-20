@@ -2,6 +2,7 @@ import com.diffplug.spotless.LineEnding
 
 plugins {
     id("java")
+    id("io.github.malczuuu.nullmarked")
     id("com.diffplug.spotless")
     id("org.springframework.boot")
     id("internal.jacoco-convention")

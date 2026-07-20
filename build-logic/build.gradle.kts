@@ -11,6 +11,7 @@ dependencies {
     implementation(plugin(libs.plugins.kotlin.jpa))
     implementation(plugin(libs.plugins.kotlin.jvm))
     implementation(plugin(libs.plugins.kotlin.spring))
+    implementation(plugin(libs.plugins.nullmarked))
     implementation(plugin(libs.plugins.spotless))
     implementation(plugin(libs.plugins.spring.boot))
 }
