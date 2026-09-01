@@ -15,7 +15,7 @@ nullaway = "0.13.7"
 slf4j = "2.0.18"
 spotless = "8.8.0"
 spring-boot = "4.1.0"
-spring-framework = "7.0.8"
+spring-framework = "7.0.9"
 testcontainers = "2.0.5"
 testcontainers-nats = "1.1.5"
 
